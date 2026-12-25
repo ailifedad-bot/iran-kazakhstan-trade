@@ -53,13 +53,13 @@ function detectPrice(t){
 }
 function detectQuantity(t){
  const s=String(t||'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
- const re=/(ظرفیت|عرضه|تولید|مقدار|quantity|capacity|supply)\s*(?:(?:حدود|تقریباً|تقریبا|ماهانه|سالانه|هفتگی|روزانه|در\\s+ماه|در\\s+سال|per\\s+month|monthly|annual|yearly|weekly|daily)\\s*)?[:：،,-]?\\s*([\\d,.٬]+)\\s*(تن|کیلو(?:گرم)?|گرم|عدد|متر(?:مربع|مکعب)?|بشکه|لیتر|tonnes?|tons?|kg|kilograms?|units?|pieces?|m2|m3|barrels?)\\b?/i;
+ const re=/(ظرفیت|عرضه|تولید|مقدار|quantity|capacity|supply)\s*(?:(?:حدود|تقریباً|تقریبا|ماهانه|سالانه|هفتگی|روزانه|در\s+ماه|در\s+سال|per\s+month|monthly|annual|yearly|weekly|daily)\s*)?[:：،,-]?\s*([\d,.٬]+)\s*(تن|کیلو(?:گرم)?|گرم|عدد|متر(?:مربع|مکعب)?|بشکه|لیتر|tonnes?|tons?|kg|kilograms?|units?|pieces?|m2|m3|barrels?)/i;
  const m=s.match(re);if(!m)return null;
  const value=Number(normalizeDigits(m[2]));if(!Number.isFinite(value))return null;
  const rawUnit=m[3].toLowerCase();
  const unit=/^(تن|tonnes?|tons?)$/.test(rawUnit)?'تن':/^(کیلو(?:گرم)?|kg|kilograms?)$/.test(rawUnit)?'کیلوگرم':/^گرم$/.test(rawUnit)?'گرم':/^(عدد|units?|pieces?)$/.test(rawUnit)?'عدد':/^مترمربع$|^m2$/.test(rawUnit)?'مترمربع':/^مترمکعب$|^m3$/.test(rawUnit)?'مترمکعب':/^(بشکه|barrels?)$/.test(rawUnit)?'بشکه':/^لیتر$/.test(rawUnit)?'لیتر':rawUnit;
  const around=(s.slice(Math.max(0,m.index-25),m.index+m[0].length+20)).toLowerCase();
- const period=/ماهانه|در\\s*ماه|monthly|per\\s+month/.test(around)?'ماه':/سالانه|در\\s*سال|annual|yearly/.test(around)?'سال':/هفتگی|weekly/.test(around)?'هفته':/روزانه|daily/.test(around)?'روز':null;
+ const period=/ماهانه|در\s*ماه|monthly|per\s+month/.test(around)?'ماه':/سالانه|در\s*سال|annual|yearly/.test(around)?'سال':/هفتگی|weekly/.test(around)?'هفته':/روزانه|daily/.test(around)?'روز':null;
  const kind=/ظرفیت|capacity/.test(m[1].toLowerCase())?'ظرفیت تولید':/تولید/.test(m[1])?'مقدار تولید':/عرضه|supply/.test(m[1].toLowerCase())?'مقدار عرضه':'مقدار';
  return {value,unit,period,kind,display:value.toLocaleString('en-US')+' '+unit+(period?' / '+period:'')};
 }
