@@ -39,7 +39,18 @@ const goods=[
 ['fiber_cement','فایبرسمنت','building'],['cement','سیمان','building'],['tile','کاشی و سرامیک','building'],['building_bitumen','قیر ساختمانی','building'],['alumina','پودر آلومینا','mineral'],['aluminium_hydrate','هیدرات آلومینیوم','mineral'],['road_bitumen','قیر جاده‌سازی','road']];
 const groupLabel=k=>(groups.find(x=>x[0]===k)||groups[3])[1],goodLabel=k=>(goods.find(x=>x[0]===k)||[])[1]||k||'—';
 function classify(t){const s=t.toLowerCase();let g=goods.find(x=>s.includes(x[1].toLowerCase())||x[1].includes(s.trim())&&s.trim().length>2);if(!g){const en=[['fiber_cement','fiber cement'],['cement','cement'],['tile','ceramic'],['building_bitumen','building bitumen'],['alumina','alumina'],['aluminium_hydrate','aluminium hydrate'],['road_bitumen','road bitumen']].find(x=>s.includes(x[1]));if(en)g=goods.find(x=>x[0]===en[0]);}return g||null}
-function detectPrice(t){const m=t.match(/(?:قیمت|price)\s*[:：]?\s*([\d,.٬]+)/i);return m?m[1]:''}
+function normalizeDigits(s){return String(s||'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[,٬]/g,'').trim()}
+function detectPrice(t){
+ const s=String(t||'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+ const m=s.match(/(?:قیمت|price)\s*(?:(?:هر|per)\s*)?(تن|کیلو(?:گرم)?|گرم|متر(?:مربع|مکعب)?|عدد|بشکه)?\s*[:：]?\s*([\d,.٬]+)/i);
+ if(!m)return null;
+ const value=Number(normalizeDigits(m[2]));if(!Number.isFinite(value))return null;
+ const tail=s.slice(m.index+m[0].length,m.index+m[0].length+45).toLowerCase();
+ const cr=(tail.match(/دلار|usd|\$|تنگه|kzt|ریال|تومان|irr|یورو|eur/i)||[])[0]||'';
+ const currency=/دلار|usd|\$/.test(cr)?'USD':/تنگه|kzt/.test(cr)?'KZT':/ریال|irr/.test(cr)?'IRR':/تومان/.test(cr)?'TOMAN':/یورو|eur/.test(cr)?'EUR':null;
+ const unit=m[1]||((tail.match(/^\s*[/]?(تن|کیلو(?:گرم)?|گرم|متر(?:مربع|مکعب)?|عدد|بشکه)/i)||[])[1]||null);
+ return {value,currency,unit,display:value.toLocaleString('en-US')+' '+(currency||cr||'ارز نامشخص')+(unit?' / '+unit:'')};
+}
 function shell(title,sub,body){return '<div class="heading"><div><h2>'+title+'</h2><div class="muted">'+sub+'</div></div><div class="row no-print"><span class="tag">ذخیره‌سازی امن با حساب کاربری</span></div></div>'+body}
 function field(label,name,placeholder='',type='text'){return '<div class="field"><label>'+label+'</label><input name="'+name+'" type="'+type+'" placeholder="'+placeholder+'"></div>'}
 function selectField(label,name,opts){return '<div class="field"><label>'+label+'</label><select name="'+name+'">'+opts.map(o=>'<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>').join('')+'</select></div>'}
@@ -61,7 +72,7 @@ async function render(){ $('pageContent').innerHTML=renderers[page]();document.q
 async function refresh(){await loadAll();await render();}
 async function insert(tableName,obj){obj.owner_id=currentUser.id;const {error}=await db.from(tableName).insert(obj);if(error)throw error;await refresh();toast('اطلاعات ذخیره شد.');}
 async function handleSubmit(form){const fd=new FormData(form),o=Object.fromEntries(fd.entries());const type=form.dataset.form;
-if(type==='entry'){const t=o.raw_text,g=classify(t),price=detectPrice(t);const product=g?g[1]:null;await insert('trade_entries',{raw_text:t,detected_group:g?.[2]||'general',detected_product:product,entry_type:'general',country:o.country||null,source_label:o.source_label||null,source_date:o.source_date||null,extracted_data:{price:price||null,classification_source:'keyword_rules',confidence:g?'suggested':'unknown'},missing_fields:['تأیید کالا','بررسی منبع','تکمیل قیمت و شرایط در صورت نیاز'],review_status:'pending'});}
+if(type==='entry'){const t=o.raw_text,g=classify(t),price=detectPrice(t),product=g?g[1]:null;const missing=['بررسی منبع'];if(!product)missing.unshift('تشخیص و تأیید کالا');if(!price)missing.push('قیمت، ارز و واحد قیمت');else{if(!price.currency)missing.push('تأیید ارز قیمت');if(!price.unit)missing.push('تأیید واحد قیمت');}if(!o.country)missing.push('تعیین کشور مرتبط');await insert('trade_entries',{raw_text:t,detected_group:g?.[2]||'general',detected_product:product,entry_type:'general',country:o.country||null,source_label:o.source_label||null,source_date:o.source_date||null,extracted_data:{price:price?.display||null,price_value:price?.value??null,price_currency:price?.currency||null,price_unit:price?.unit||null,classification_source:'keyword_rules',confidence:g&&price?'medium':g||price?'low':'unknown'},missing_fields:missing,review_status:'pending'});}
 if(type==='product'){let spec={};try{spec=o.specifications?{description:o.specifications}:{}}catch{}await insert('trade_products',{name_fa:o.name_fa,name_en:o.name_en||null,group_name:o.group_name,code:o.code||null,specifications:spec});}
 if(type==='party'){await insert('trade_parties',{...o,contact_name:o.contact_name||null,city:o.city||null,phone:o.phone||null,email:o.email||null,website:o.website||null,notes:o.notes||null});}
 if(type==='offer'){for(const k of ['product_id','party_id','quantity','unit_price','valid_until'])if(!o[k])o[k]=null;else if(['quantity','unit_price'].includes(k))o[k]=Number(o[k]);await insert('trade_offers',{...o,status:'draft'});}
