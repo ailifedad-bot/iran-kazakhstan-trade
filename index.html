@@ -169,7 +169,7 @@ function dossier(){
 }
 
 function guide(){
- const section=(n,title,desc,steps)=>'<section class="panel"><div class="row"><span class="tag">'+n+'</span><h3>'+title+'</h3></div><p>'+desc+'</p><ol>'+steps.map(x=>'<li style="margin:8px 0;line-height:1.9">'+x+'</li>').join('')+'</ol></section>';
+ const section=(n,title,desc,...steps)=>'<section class="panel"><div class="row"><span class="tag">'+n+'</span><h3>'+title+'</h3></div><p>'+desc+'</p><ol>'+steps.map(x=>'<li style="margin:8px 0;line-height:1.9">'+x+'</li>').join('')+'</ol></section>';
  return shell('راهنمای استفاده از سامانه','از ثبت سرنخ بازار تا پایان معامله؛ این صفحه نقشه راه کار با همه بخش‌هاست.',
  '<section class="panel"><h3>نقشه کلی ارتباط بخش‌ها</h3><div class="notice" style="font-size:14px;line-height:2.2;text-align:center"><b>یادداشت تجاری</b> ← بازبینی و تأیید ← <b>کالا + شرکت/شخص</b> ← <b>پیشنهاد خرید یا فروش</b> ← مذاکره و پذیرش ← <b>پرونده معامله</b> ← قرارداد، پرداخت، تولید و حمل ← تحویل و تکمیل</div><p class="muted">یادداشت، کالا، طرف تجاری، پیشنهاد و معامله رکوردهای جداگانه‌اند. با انتخاب شناسه‌های همان رکوردها آن‌ها را به هم وصل می‌کنید؛ ثبت یک مورد به‌تنهایی همه بخش‌های دیگر را خودکار ایجاد نمی‌کند.</p></section>'+
  section('۱','شروع کار و ورود','برای استفاده از اطلاعات خصوصی، ابتدا با ایمیل و رمز عبور وارد حساب خود شوید.','پس از ورود، داشبورد تعداد کالاها، شرکت‌ها و اشخاص، یادداشت‌ها و موارد در انتظار بازبینی را نشان می‌دهد.','اگر حساب ندارید «ایجاد حساب» را بزنید و در صورت درخواست، ایمیل را تأیید کنید.','اطلاعات هر حساب جدا از حساب‌های دیگر نگهداری می‌شود.')+
