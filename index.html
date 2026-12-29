@@ -376,7 +376,7 @@ async function insert(tableName,obj){
  const duplicate=findDuplicate(tableName,obj);
  if(duplicate)throw new Error('رکورد مشابه از قبل ثبت شده است. برای جلوگیری از تکرار، همان پرونده قبلی را باز کنید یا اطلاعات آن را ویرایش کنید.');
  obj.owner_id=currentUser.id;const {data,error}=await db.from(tableName).insert(obj).select('id').single();if(error)throw error;if(!data?.id)throw new Error('پایگاه داده شناسه ثبت‌شده را برنگرداند؛ وضعیت ذخیره را بررسی کنید.');await refresh();toast('اطلاعات با موفقیت در بانک اطلاعات ذخیره شد.');return data;}
-async function handleSubmit(form){const fd=new FormData(form),o=Object.fromEntries(fd.entries());const type=form.dataset.form;
+async function handleSubmit(form){const type=form.dataset.form;const selectedDocumentFile=type==='document'?(form.querySelector('input[type="file"][name="file"]')?.files?.[0]||window.__tradeSelectedDocumentFile||null):null;const fd=new FormData(form),o=Object.fromEntries(fd.entries());
 if(type==='entry'){const t=o.raw_text,g=classify(t),price=detectPrice(t),product=g?g[1]:null;const quantity=detectQuantity(t),partyRole=detectPartyRole(t),city=detectCity(t);const missing=['بررسی منبع'];if(!product)missing.unshift('تشخیص و تأیید کالا');if(!price)missing.push('قیمت، ارز و واحد قیمت');else{if(!price.currency)missing.push('تأیید ارز قیمت');if(!price.unit)missing.push('تأیید واحد قیمت');}if(!o.country)missing.push('تعیین کشور مرتبط');if(/ظرفیت|عرضه|تولید|مقدار|capacity|supply|quantity/i.test(t)&&!quantity)missing.push('بررسی مقدار عرضه یا ظرفیت');await insert('trade_entries',{raw_text:t,detected_group:g?.[2]||'general',detected_product:product,entry_type:'general',country:o.country||null,source_label:o.source_label||null,source_date:o.source_date||null,extracted_data:{price:price?.display||null,price_value:price?.value??null,price_currency:price?.currency||null,price_unit:price?.unit||null,quantity_value:quantity?.value??null,quantity_unit:quantity?.unit||null,quantity_period:quantity?.period||null,quantity_kind:quantity?.kind||null,quantity:quantity?.display||null,party_role:partyRole,city:city,classification_source:'keyword_rules',confidence:g&&price?'medium':g||price?'low':'unknown'},missing_fields:missing,review_status:'pending'});}
 if(type==='product'){let spec={};try{spec=o.specifications?{description:o.specifications}:{}}catch{}const productCode=String(o.code||'').trim()||('TRD-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,8).toUpperCase());await insert('trade_products',{name_fa:String(o.name_fa||'').trim(),name_en:String(o.name_en||'').trim()||null,group_name:o.group_name||'general',code:productCode,specifications:spec});}
 if(type==='party'){
@@ -446,7 +446,7 @@ if(type==='deal-participant'){
 
 if(type==='document'){
  const fileInput=form.querySelector('input[name="file"]');
- const file=fileInput?.files?.[0]||window.__tradeSelectedDocumentFile||null;
+ const file=selectedDocumentFile;
  if(!file||!file.size)throw new Error('فایل انتخاب نشده است. روی کادر انتخاب فایل بزنید و فایل را از حافظه گوشی یا رایانه انتخاب کنید.');
  if(file.size>25*1024*1024)throw new Error('حجم فایل بیش از سقف ۲۵ مگابایت است.');
  const ext=(String(file.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'');
