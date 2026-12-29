@@ -196,7 +196,31 @@ function deals(){
 
   const scheduleStatusNames={planned:'برنامه‌ریزی‌شده',partial:'پرداخت بخشی',paid:'تسویه‌شده',overdue:'معوق',cancelled:'لغوشده'};
   const scheduleOptions=[['','بدون تخصیص به قسط'],...dealSchedules.filter(s=>s.status!=='cancelled').map(s=>[s.id,s.title+' · مانده '+money(Math.max(0,Number(s.amount)-Number(s.paid_amount)))+' '+s.currency+' · '+s.due_date])];
-  const schedulePanel=d?formPanel('برنامه اقساط معامله','<input type="hidden" name="deal_id" value="'+d.id+'">'+field('عنوان قسط','title','مثلاً پیش‌پرداخت / قسط دوم')+'<div class="grid2">'+field('مبلغ قسط ('+esc(d.currency)+')','amount','','number')+field('تاریخ سررسید','due_date','','date')+'</div><div class="field"><label>توضیحات (اختیاری)</label><textarea name="notes" placeholder="شرط یا توضیح پرداخت"></textarea></div><p class="muted">مبلغ همه اقساط را با ارز معامله وارد کنید. مجموع اقساط فعال نباید از ارزش کل معامله بیشتر شود.</p>','payment-schedule','افزودن قسط')+'<section class="panel"><h3>اقساط ثبت‌شده ('+dealSchedules.length+')</h3>'+table(['قسط','کد معامله','مبلغ','پرداخت‌شده','مانده','سررسید','وضعیت','اقدام'],dealSchedules.map(s=>{const remaining=Math.max(0,Number(s.amount)-Number(s.paid_amount));const status=!['paid','cancelled'].includes(s.status)&&s.due_date<localDateISO()?'سررسید گذشته':scheduleStatusNames[s.status]||s.status;return row([esc(s.title),'<strong>'+esc(d.deal_code)+'</strong>',money(s.amount)+' '+esc(s.currency),money(s.paid_amount)+' '+esc(s.currency),money(remaining)+' '+esc(s.currency),esc(s.due_date),'<span class="tag '+(s.status==='paid'?'ok':s.status==='overdue'?'warn':'')+'">'+esc(status)+'</span>',s.status!=='paid'&&s.status!=='cancelled'&&Number(s.paid_amount)===0?'<button class="btn danger" type="button" data-cancel-schedule="'+s.id+'">لغو قسط</button>':'—']);}))+'</section>':'<section class="panel"><p class="muted">برای مشاهده اقساط، ابتدا یک معامله را انتخاب کنید.</p></section>';
+  const scheduleProduct=d?cache.products.find(x=>x.id===d.product_id):null;
+  const scheduleParty=d?cache.parties.find(x=>x.id===d.party_id):null;
+  const schedulePartyName=scheduleParty?(scheduleParty.trade_name||scheduleParty.company_name||scheduleParty.contact_name||'نامشخص'):'ثبت نشده';
+  const schedulePartyRole=scheduleParty?(scheduleParty.party_type==='producer'?'تولیدکننده':scheduleParty.party_type==='supplier'?'تأمین‌کننده':scheduleParty.party_type==='buyer'?'خریدار':scheduleParty.party_type==='carrier'?'باربری/حمل‌کننده':scheduleParty.party_type||'نقش نامشخص'):'ثبت نشده';
+  const scheduleOurRole=d?(d.offer_side==='buy'?'خریدار معامله':'فروشنده معامله'):'—';
+  const scheduleOtherRole=d?(d.offer_side==='buy'?'فروشنده/تأمین‌کننده طرف مقابل':'خریدار طرف مقابل'):'—';
+  const scheduleOverview=d?'<section class="panel"><h3>هویت معامله و ذی‌نفعان اقساط</h3>'+table(['مشخصه','اطلاعات ثبت‌شده'],[
+   row(['کد معامله','<strong>'+esc(d.deal_code)+'</strong>']),
+   row(['نام کالا',esc(scheduleProduct?.name_fa||'کالا ثبت نشده')]),
+   row(['نوع معامله',d.offer_side==='buy'?'خرید کالا':'فروش کالا']),
+   row(['نقش صاحب حساب سامانه',esc(scheduleOurRole)]),
+   row(['طرف مقابل / نام شرکت یا شخص','<strong>'+esc(schedulePartyName)+'</strong>']),
+   row(['نقش ثبت‌شده طرف مقابل',esc(schedulePartyRole)+' · '+esc(scheduleOtherRole)]),
+   row(['شخص رابط طرف مقابل',esc(scheduleParty?.contact_name||'ثبت نشده')]),
+   row(['کشور / شهر',esc([scheduleParty?.country,scheduleParty?.city].filter(Boolean).join(' / ')||'ثبت نشده')]),
+   row(['تلفن / واتساپ / ایمیل',esc([scheduleParty?.phone,scheduleParty?.whatsapp,scheduleParty?.email].filter(Boolean).join(' · ')||'ثبت نشده')]),
+   row(['ذی‌نفعان دیگر، گیرنده نهایی و حساب مقصد','<span class="tag warn">در پرونده فعلی ثبت نشده</span>']),
+   row(['شرکت حمل / باربری','<span class="tag warn">در پرونده فعلی ثبت نشده</span>']),
+   row(['شماره قرارداد / سفارش',esc(d.contract_number||'ثبت نشده')]),
+   row(['مقدار و نرخ',money(d.quantity)+' '+esc(d.unit)+' × '+money(d.unit_price)+' '+esc(d.currency)]),
+   row(['ارزش کل معامله','<strong>'+money(d.total_amount)+' '+esc(d.currency)+'</strong>']),
+   row(['پرداخت خالص / مانده کل',money(d.amount_paid)+' / '+money(Math.max(0,Number(d.total_amount)-Number(d.amount_paid)))+' '+esc(d.currency)]),
+   row(['شرایط تحویل / مقصد',esc([d.incoterm,d.delivery_location].filter(Boolean).join(' · ')||'ثبت نشده')])
+  ])+'<p class="notice">در این معامله، «خرید» یعنی صاحب حساب سامانه خریدار است و طرف مقابل فروشنده/تأمین‌کننده است. نام ذی‌نفع بانکی، حساب دریافت‌کننده وجه، گیرنده نهایی کالا و باربری هنوز در اطلاعات این پرونده ثبت نشده‌اند؛ تا زمان ثبت و تطبیق اسناد، آن‌ها را ذی‌نفع تأییدشده تلقی نکنید.</p></section>':'';
+  const schedulePanel=d?formPanel('برنامه اقساط معامله','<input type="hidden" name="deal_id" value="'+d.id+'">'+field('عنوان قسط','title','مثلاً پیش‌پرداخت / قسط دوم')+'<div class="grid2">'+field('مبلغ قسط ('+esc(d.currency)+')','amount','','number')+field('تاریخ سررسید','due_date','','date')+'</div><div class="field"><label>توضیحات (اختیاری)</label><textarea name="notes" placeholder="شرط یا توضیح پرداخت"></textarea></div><p class="muted">مبلغ همه اقساط را با ارز معامله وارد کنید. مجموع اقساط فعال نباید از ارزش کل معامله بیشتر شود.</p>','payment-schedule','افزودن قسط')+'<section class="panel"><h3>اقساط ثبت‌شده ('+dealSchedules.length+')</h3>'+table(['قسط','کد معامله','کالا','طرف مقابل / نقش','مبلغ قسط','پرداخت‌شده','مانده','سررسید','وضعیت','اقدام'],dealSchedules.map(s=>{const remaining=Math.max(0,Number(s.amount)-Number(s.paid_amount));const status=!['paid','cancelled'].includes(s.status)&&s.due_date<localDateISO()?'سررسید گذشته':scheduleStatusNames[s.status]||s.status;return row([esc(s.title),'<strong>'+esc(d.deal_code)+'</strong>',esc(scheduleProduct?.name_fa||'—'),esc(schedulePartyName)+' · '+esc(schedulePartyRole),money(s.amount)+' '+esc(s.currency),money(s.paid_amount)+' '+esc(s.currency),money(remaining)+' '+esc(s.currency),esc(s.due_date),'<span class="tag '+(s.status==='paid'?'ok':s.status==='overdue'?'warn':'')+'">'+esc(status)+'</span>',s.status!=='paid'&&s.status!=='cancelled'&&Number(s.paid_amount)===0?'<button class="btn danger" type="button" data-cancel-schedule="'+s.id+'">لغو قسط</button>':'—']);}))+'</section>':'<section class="panel"><p class="muted">برای مشاهده اقساط، ابتدا یک معامله را انتخاب کنید.</p></section>';
   const scheduleSelect=d?selectField('تخصیص به قسط (اختیاری؛ برای پرداخت یا استرداد)','schedule_id',scheduleOptions):''; 
   const paidTotal=d?Number(d.amount_paid||0):0;
   const balance=d?Math.max(0,Number(d.total_amount||0)-paidTotal):0;
