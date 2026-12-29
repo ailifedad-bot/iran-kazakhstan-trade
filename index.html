@@ -24,7 +24,7 @@
 <aside class="side no-print"><nav class="nav" id="nav">
 <button data-page="guide">؟ راهنمای استفاده</button><button data-page="dashboard" class="active">▦ داشبورد</button><button data-page="inbox">✎ ثبت یادداشت تجاری</button><button data-page="entries">▤ یادداشت‌ها</button><button data-page="pending">◷ در انتظار بازبینی</button><button data-page="products">▤ کالاها</button><button data-page="parties">♙ شرکت‌ها و اشخاص</button><button data-page="offers">⇄ قیمت‌ها و پیشنهادها</button><button data-page="deals">▣ معاملات</button><button data-page="financialBook">¤ دفتر ذی‌نفعان و گردش مالی</button><button data-page="documents">▤ اسناد و قراردادها</button><button data-page="tasks">✓ پیگیری‌ها</button><button data-page="reports">▧ گزارش و چاپ</button></nav><div class="notice">اطلاعات استخراج‌شده از متن آزاد ابتدا پیشنهادی ثبت می‌شوند و باید بازبینی شوند.</div></aside>
 <div class="content" id="pageContent"></div></div></section>
-</main><footer class="foot">سامانه شخصی مدیریت تجارت ایران و قزاقستان · نسخه اولیه</footer><div id="toast" class="toast hidden"></div>
+</main><footer class="foot">سامانه مدیریت تجارت ایران و قزاقستان · نسخه بهینه‌شده</footer><div id="toast" class="toast hidden"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script>
 const SUPABASE_URL='https://zgswoheckqasqoclhodg.supabase.co';
@@ -39,7 +39,7 @@ const groups=[['building','مصالح ساختمانی'],['mineral','مواد م
 const goods=[
 ['fiber_cement','فایبرسمنت','building'],['cement','سیمان','building'],['tile','کاشی و سرامیک','building'],['building_bitumen','قیر ساختمانی','building'],['alumina','پودر آلومینا','mineral'],['aluminium_hydrate','هیدرات آلومینیوم','mineral'],['road_bitumen','قیر جاده‌سازی','road']];
 const groupLabel=k=>(groups.find(x=>x[0]===k)||groups[3])[1],goodLabel=k=>(goods.find(x=>x[0]===k)||[])[1]||k||'—';
-function classify(t){const s=t.toLowerCase();let g=goods.find(x=>s.includes(x[1].toLowerCase())||x[1].includes(s.trim())&&s.trim().length>2);if(!g){const en=[['fiber_cement','fiber cement'],['cement','cement'],['tile','ceramic'],['building_bitumen','building bitumen'],['alumina','alumina'],['aluminium_hydrate','aluminium hydrate'],['road_bitumen','road bitumen']].find(x=>s.includes(x[1]));if(en)g=goods.find(x=>x[0]===en[0]);}return g||null}
+function classify(t){const s=normKey(t);const aliases=[['fiber_cement',['فایبرسمنت','فایبر سمنت','fiber cement','fiber-cement']],['cement',['سیمان تیپ ۲','سیمان تیپ 2','سیمان','portland cement','cement']],['tile',['کاشی و سرامیک','کاشی','سرامیک','tile','ceramic']],['building_bitumen',['قیر ساختمانی','building bitumen']],['road_bitumen',['قیر جاده‌سازی','قیر راه‌سازی','قیر جاده سازی','road bitumen']],['alumina',['پودر آلومینا','آلومینا','alumina']],['aluminium_hydrate',['هیدرات آلومینیوم','aluminium hydrate']]];for(const [id,names] of aliases){if(names.some(name=>s.includes(normKey(name))))return goods.find(x=>x[0]===id)||null;}return null;}
 function normalizeDigits(s){return String(s||'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[,٬]/g,'').trim()}
 function detectPrice(t){
  const s=String(t||'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
