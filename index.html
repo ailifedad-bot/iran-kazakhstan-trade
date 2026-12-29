@@ -445,26 +445,33 @@ if(type==='deal-participant'){
 }
 
 if(type==='document'){
- const fileInput=form.querySelector('input[name="file"]');
- const file=selectedDocumentFile;
- if(!file||!file.size)throw new Error('فایل انتخاب نشده است. روی کادر انتخاب فایل بزنید و فایل را از حافظه گوشی یا رایانه انتخاب کنید.');
- if(file.size>25*1024*1024)throw new Error('حجم فایل بیش از سقف ۲۵ مگابایت است.');
- const ext=(String(file.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'');
- const mimeByExt={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',txt:'text/plain',csv:'text/csv'};
- const contentType=mimeByExt[ext];
- if(!contentType)throw new Error('پسوند این فایل پشتیبانی نمی‌شود. PDF، JPG، PNG، WEBP، DOC، DOCX، XLS، XLSX، TXT یا CSV انتخاب کنید.');
- if(!String(o.title||'').trim())throw new Error('عنوان سند الزامی است.');
- if(!o.document_type)throw new Error('نوع سند را انتخاب کنید.');
- const id=crypto.randomUUID();
- const path=currentUser.id+'/'+(o.deal_id||'general')+'/'+id+'.'+ext;
- const metadata={id,owner_id:currentUser.id,deal_id:o.deal_id||null,product_id:o.product_id||null,party_id:o.party_id||null,document_type:o.document_type,title:o.title.trim(),document_number:o.document_number||null,issue_date:o.issue_date||null,expiry_date:o.expiry_date||null,issuer:o.issuer||null,status:'received',upload_state:'pending',file_path:path,file_name:file.name,mime_type:contentType,size_bytes:file.size,transport_stage:o.transport_stage||null,origin_country:o.origin_country||null,destination_country:o.destination_country||null,transport_mode:o.transport_mode||null,carrier_name:o.carrier_name||null,vehicle_or_container_no:o.vehicle_or_container_no||null,tracking_number:o.tracking_number||null,notes:o.notes||null};
- const {error:metaError}=await db.from('trade_documents').insert(metadata);
- if(metaError)throw new Error('ثبت مشخصات سند در پایگاه داده ناموفق بود: '+metaError.message);
- const {error:uploadError}=await db.storage.from('trade-documents').upload(path,file,{contentType,upsert:false});
- if(uploadError){await db.from('trade_documents').update({upload_state:'failed'}).eq('id',id);await refresh();throw new Error('مشخصات سند ثبت شد اما انتقال فایل ناموفق بود: '+uploadError.message+'؛ پسوند: '+ext+'؛ نوع فایل تشخیص‌داده‌شده: '+contentType);}
- const {data:updated,error:updateError}=await db.from('trade_documents').update({upload_state:'uploaded'}).eq('id',id).select('id').single();
- if(updateError||!updated?.id)throw new Error('فایل بارگذاری شد اما ثبت وضعیت نهایی کامل نشد: '+(updateError?.message||'پاسخ پایگاه داده خالی است'));
- await refresh();toast('فایل سند با موفقیت بارگذاری و ثبت شد.');
+  // New document flow: validate -> normalize MIME -> upload private object -> insert metadata.
+  const input=form.querySelector('input[type="file"][name="file"]');
+  const file=input?.files?.[0]||window.__tradeSelectedDocumentFile||null;
+  if(!file||!Number.isFinite(file.size)||file.size<=0)throw new Error('فایل معتبر انتخاب نشده است. دوباره روی «انتخاب فایل» بزنید و فایل را انتخاب کنید.');
+  if(file.size>25*1024*1024)throw new Error('حجم فایل بیش از سقف ۲۵ مگابایت است.');
+  const ext=(String(file.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const mimeByExt={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',txt:'text/plain',csv:'text/csv'};
+  const contentType=mimeByExt[ext];
+  if(!contentType)throw new Error('پسوند فایل پشتیبانی نمی‌شود. PDF، JPG، PNG، WEBP، DOC، DOCX، XLS، XLSX، TXT یا CSV انتخاب کنید.');
+  if(!String(o.title||'').trim())throw new Error('عنوان سند الزامی است.');
+  if(!o.document_type)throw new Error('نوع سند را انتخاب کنید.');
+  if(!currentUser?.id)throw new Error('نشست کاربری معتبر نیست؛ دوباره وارد شوید.');
+  const id=crypto.randomUUID();
+  const path=currentUser.id+'/'+(o.deal_id||'general')+'/'+id+'.'+ext;
+  // Android file providers may label every file as application/octet-stream.
+  // Re-wrap bytes with an extension-derived MIME type before upload.
+  const normalizedFile=new Blob([file],{type:contentType});
+  const {error:uploadError}=await db.storage.from('trade-documents').upload(path,normalizedFile,{contentType,cacheControl:'3600',upsert:false});
+  if(uploadError)throw new Error('بارگذاری فایل در مخزن خصوصی انجام نشد: '+uploadError.message+' (کد: '+(uploadError.statusCode||uploadError.status||'نامشخص')+')');
+  const metadata={id,owner_id:currentUser.id,deal_id:o.deal_id||null,product_id:o.product_id||null,party_id:o.party_id||null,document_type:o.document_type,title:o.title.trim(),document_number:o.document_number||null,issue_date:o.issue_date||null,expiry_date:o.expiry_date||null,issuer:o.issuer||null,status:'received',upload_state:'uploaded',file_path:path,file_name:file.name,mime_type:contentType,size_bytes:file.size,transport_stage:o.transport_stage||null,origin_country:o.origin_country||null,destination_country:o.destination_country||null,transport_mode:o.transport_mode||null,carrier_name:o.carrier_name||null,vehicle_or_container_no:o.vehicle_or_container_no||null,tracking_number:o.tracking_number||null,notes:o.notes||null};
+  const {data:created,error:metaError}=await db.from('trade_documents').insert(metadata).select('id').single();
+  if(metaError||!created?.id){
+   const {error:cleanupError}=await db.storage.from('trade-documents').remove([path]);
+   throw new Error('فایل منتقل شد اما ثبت مشخصات سند کامل نشد: '+(metaError?.message||'پاسخ پایگاه داده خالی است')+(cleanupError?'؛ پاک‌سازی فایل موقت هم ناموفق بود: '+cleanupError.message:'؛ فایل موقت پاک‌سازی شد.'));
+  }
+  await refresh();
+  toast('سند و فایل آن با موفقیت ثبت شدند.');
 }
 if(type==='deal-edit'){const id=o.id;if(!id)throw new Error('پرونده معامله انتخاب نشده است.');const patch={contract_number:o.contract_number||null,status:o.status,expected_delivery_date:o.expected_delivery_date||null,actual_delivery_date:o.actual_delivery_date||null,document_reference:o.document_reference||null,payment_terms:o.payment_terms||null,delivery_terms:o.delivery_terms||null,notes:o.notes||null,updated_at:new Date().toISOString()};const {data,error}=await db.from('trade_deals').update(patch).eq('id',id).select('id').single();if(error)throw error;if(!data?.id)throw new Error('تغییرات معامله ذخیره نشد.');selectedDealId=null;await refresh();toast('پرونده معامله به‌روزرسانی شد.');}
 form.reset();if(type==='document'){window.__tradeSelectedDocumentFile=null;const label=form.querySelector('[data-document-file-name]');if(label)label.textContent='هنوز فایلی انتخاب نشده است.';}}
