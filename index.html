@@ -121,9 +121,13 @@ function dashboard(){
    const d=cache.deals.find(x=>x.id===s.deal_id);
    const product=d?cache.products.find(x=>x.id===d.product_id):null;
    const beneficiaries=cache.participants.filter(x=>x.deal_id===s.deal_id);
+   const mainParty=d?cache.parties.find(x=>x.id===d.party_id):null;
+   const mainPartyName=mainParty?(mainParty.trade_name||mainParty.company_name||mainParty.contact_name):'';
    const beneficiaryText=beneficiaries.length
     ? beneficiaries.map(x=>esc(x.display_name)+' <span class="tag">'+esc(scheduleRoleNames[x.role]||x.role)+'</span>').join('<br>')
-    : '<span class="muted">ذی‌نفع ثبت نشده؛ پرونده معامله را تکمیل کنید.</span>';
+    : mainPartyName
+      ? esc(mainPartyName)+' <span class="tag">طرف اصلی معامله؛ ثبت ذی‌نفع انجام نشده</span>'
+      : '<span class="muted">ذی‌نفع ثبت نشده؛ پرونده معامله را تکمیل کنید.</span>';
    return row([esc(s.title),esc(d?.deal_code||'—'),esc(product?.name_fa||'کالا مشخص نشده'),beneficiaryText,esc(s.due_date),Number(Math.max(0,Number(s.amount)-Number(s.paid_amount))).toLocaleString('en-US')+' '+esc(s.currency),'<button class="btn secondary" data-edit-deal="'+s.deal_id+'">پرونده معامله</button>']);
   });
  return shell('داشبورد','نمای کلی اطلاعات و اقدام‌هایی که اکنون نیازمند توجه هستند. سررسید پیگیری‌ها و پیشنهادهای پذیرفته‌شده تبدیل‌نشده در این صفحه به‌صورت خودکار یادآوری می‌شوند.',
