@@ -471,10 +471,12 @@ form.reset();if(type==='document'){window.__tradeSelectedDocumentFile=null;const
 $('loginBtn').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});$('authMsg').textContent=error?.message||'در حال ورود...';};
 $('signupBtn').onclick=async()=>{const {data,error}=await db.auth.signUp({email:$('email').value,password:$('password').value,options:{emailRedirectTo:location.href.split('#')[0]}});$('authMsg').textContent=error?.message||(data.session?'حساب ایجاد شد.':'حساب ایجاد شد؛ ایمیل خود را برای تأیید بررسی کنید.');};
 $('logoutBtn').onclick=()=>db.auth.signOut();
-db.auth.onAuthStateChange(async(_event,session)=>{currentUser=session?.user||null;$('authView').classList.toggle('hidden',!!currentUser);$('appView').classList.toggle('hidden',!currentUser);$('logoutBtn').classList.toggle('hidden',!currentUser);$('userLabel').textContent=currentUser?.email||'نسخه آزمایشی';if(currentUser){try{await refresh()}catch(e){toast('خطا در دریافت اطلاعات: '+e.message)}}});
+db.auth.onAuthStateChange(async(event,session)=>{currentUser=session?.user||null;$('authView').classList.toggle('hidden',!!currentUser);$('appView').classList.toggle('hidden',!currentUser);$('logoutBtn').classList.toggle('hidden',!currentUser);$('userLabel').textContent=currentUser?.email||'نسخه آزمایشی';if(currentUser&&(event==='INITIAL_SESSION'||event==='SIGNED_IN')){try{await refresh()}catch(e){toast('خطا در دریافت اطلاعات: '+e.message)}}});
 $('nav').onclick=e=>{const b=e.target.closest('button[data-page]');if(b){page=b.dataset.page;render();}};
 window.__tradeDocumentFileChanged=function(input){const file=input?.files?.[0]||null;window.__tradeSelectedDocumentFile=file;const label=input?.closest('.field')?.querySelector('[data-document-file-name]')||document.querySelector('[data-document-file-name]');if(label)label.textContent=file?('فایل انتخاب‌شده: '+file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB'):'هنوز فایلی انتخاب نشده است.';};
-document.addEventListener('change',e=>{const input=e.target;if(input?.matches?.('input[type="file"][name="file"]'))window.__tradeDocumentFileChanged(input);},true);
+const handleTradeFileSelection=e=>{const input=e.target;if(input?.matches?.('input[type="file"][name="file"]'))window.__tradeDocumentFileChanged(input);};
+document.addEventListener('input',handleTradeFileSelection,true);
+document.addEventListener('change',handleTradeFileSelection,true);
 $('pageContent').addEventListener('submit',async e=>{
  const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();
  if(f.dataset.saving==='1')return;
