@@ -401,6 +401,8 @@ if(type==='deal-participant'){
  const deal=cache.deals.find(x=>x.id===o.deal_id);if(!deal)throw new Error('پرونده معامله معتبر نیست.');
  if(!String(o.display_name||'').trim())throw new Error('نام شرکت یا شخص را وارد کنید.');
  if(!o.role)throw new Error('نقش ذی‌نفع را انتخاب کنید.');
+ if(o.account_identifier_masked&&!/[*xX•]/.test(o.account_identifier_masked))throw new Error('شماره حساب باید ماسک‌شده باشد؛ بخشی از ارقام را با * جایگزین کنید.');
+ if(o.iban_masked&&!/[*xX•]/.test(o.iban_masked))throw new Error('شماره شبا باید ماسک‌شده باشد؛ بخشی از ارقام را با * جایگزین کنید.');
  await insert('trade_deal_participants',{deal_id:deal.id,party_id:o.party_id||null,display_name:o.display_name.trim(),role:o.role,country:o.country||null,city:o.city||null,contact_name:o.contact_name||null,phone:o.phone||null,registration_number:o.registration_number||null,account_name:o.account_name||null,account_bank:o.account_bank||null,account_identifier_masked:o.account_identifier_masked||null,iban_masked:o.iban_masked||null,notes:o.notes||null});
 }
 if(type==='deal-edit'){const id=o.id;if(!id)throw new Error('پرونده معامله انتخاب نشده است.');const patch={contract_number:o.contract_number||null,status:o.status,expected_delivery_date:o.expected_delivery_date||null,actual_delivery_date:o.actual_delivery_date||null,document_reference:o.document_reference||null,payment_terms:o.payment_terms||null,delivery_terms:o.delivery_terms||null,notes:o.notes||null,updated_at:new Date().toISOString()};const {data,error}=await db.from('trade_deals').update(patch).eq('id',id).select('id').single();if(error)throw error;if(!data?.id)throw new Error('تغییرات معامله ذخیره نشد.');selectedDealId=null;await refresh();toast('پرونده معامله به‌روزرسانی شد.');}
