@@ -499,9 +499,9 @@ if(type==='deal-participant'){
 }
 
 if(type==='document'){
-  // Persist metadata first so failed uploads remain visible and retryable.
+  // Upload first; create the database record only after Storage confirms success.
   const file=selectedDocumentFile;
-  if(!file||!Number.isFinite(file.size)||file.size<=0)throw new Error('فایل معتبر انتخاب نشده است. دوباره روی «انتخاب فایل» بزنید و فایل را انتخاب کنید.');
+  if(!file||!Number.isFinite(file.size)||file.size<=0)throw new Error('فایل معتبر انتخاب نشده است. دوباره فایل را انتخاب کنید.');
   if(file.size>25*1024*1024)throw new Error('حجم فایل بیش از سقف ۲۵ مگابایت است.');
   const ext=(String(file.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const mimeByExt={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',txt:'text/plain',csv:'text/csv'};
@@ -510,34 +510,22 @@ if(type==='document'){
   if(!String(o.title||'').trim())throw new Error('عنوان سند الزامی است.');
   if(!o.document_type)throw new Error('نوع سند را انتخاب کنید.');
   if(!currentUser?.id)throw new Error('نشست کاربری معتبر نیست؛ دوباره وارد شوید.');
+  if(o.deal_id&&!cache.deals.some(x=>x.id===o.deal_id))throw new Error('معامله انتخاب‌شده معتبر نیست؛ آن را دوباره انتخاب کنید.');
+  if(o.product_id&&!cache.products.some(x=>x.id===o.product_id))throw new Error('کالای انتخاب‌شده معتبر نیست؛ آن را دوباره انتخاب کنید.');
+  if(o.party_id&&!cache.parties.some(x=>x.id===o.party_id))throw new Error('شرکت یا شخص انتخاب‌شده معتبر نیست؛ آن را دوباره انتخاب کنید.');
   const id=crypto.randomUUID();
   const path=currentUser.id+'/'+(o.deal_id||'general')+'/'+id+'.'+ext;
-  const metadata={id,owner_id:currentUser.id,deal_id:o.deal_id||null,product_id:o.product_id||null,party_id:o.party_id||null,document_type:o.document_type,title:o.title.trim(),document_number:o.document_number||null,issue_date:o.issue_date||null,expiry_date:o.expiry_date||null,issuer:o.issuer||null,status:'received',upload_state:'pending',file_path:null,file_name:file.name,mime_type:contentType,size_bytes:file.size,transport_stage:o.transport_stage||null,origin_country:o.origin_country||null,destination_country:o.destination_country||null,transport_mode:o.transport_mode||null,carrier_name:o.carrier_name||null,vehicle_or_container_no:o.vehicle_or_container_no||null,tracking_number:o.tracking_number||null,notes:o.notes||null};
-  const {data:created,error:metaError}=await db.from('trade_documents').insert(metadata).select('id').single();
-  if(metaError||!created?.id)throw new Error('مشخصات سند ذخیره نشد؛ هیچ فایلی بارگذاری نشد: '+(metaError?.message||'شناسه سند دریافت نشد'));
-  await recordDocumentEvent(id,'created',{message:'مشخصات سند ثبت شد؛ بارگذاری فایل آغاز می‌شود.'});
   const normalizedFile=new Blob([file],{type:contentType});
   const {data:uploadedObject,error:uploadError}=await db.storage.from('trade-documents').upload(path,normalizedFile,{contentType,cacheControl:'3600',upsert:false});
-  if(uploadError||!uploadedObject?.path){
-   const reason=uploadError?.message||'پاسخ ذخیره‌سازی مسیر فایل را تأیید نکرد.';
-   await db.from('trade_documents').update({upload_state:'failed',updated_at:new Date().toISOString()}).eq('id',id);
-   await recordDocumentEvent(id,'upload_failed',{message:reason,metadata:{file_name:file.name,size_bytes:file.size}});
-   await refresh();
-   form.reset();const failedLabel=form.querySelector('[data-document-file-name]');if(failedLabel)failedLabel.textContent='هنوز فایلی انتخاب نشده است.';
-   toast('مشخصات سند ذخیره شد اما فایل بارگذاری نشد. از دکمه «انتخاب فایل و تلاش مجدد» در همان ردیف استفاده کنید. علت: '+reason);
-   return;
+  if(uploadError||!uploadedObject?.path)throw new Error('بارگذاری فایل انجام نشد؛ هیچ رکورد ناقصی ساخته نشد. علت: '+(uploadError?.message||'مسیر ذخیره‌سازی تأیید نشد.'));
+  const metadata={id,owner_id:currentUser.id,deal_id:o.deal_id||null,product_id:o.product_id||null,party_id:o.party_id||null,document_type:o.document_type,title:o.title.trim(),document_number:o.document_number||null,issue_date:o.issue_date||null,expiry_date:o.expiry_date||null,issuer:o.issuer||null,status:'received',upload_state:'uploaded',file_path:path,file_name:file.name,mime_type:contentType,size_bytes:file.size,transport_stage:o.transport_stage||null,origin_country:o.origin_country||null,destination_country:o.destination_country||null,transport_mode:o.transport_mode||null,carrier_name:o.carrier_name||null,vehicle_or_container_no:o.vehicle_or_container_no||null,tracking_number:o.tracking_number||null,notes:o.notes||null};
+  const {data:created,error:metaError}=await db.from('trade_documents').insert(metadata).select('id').single();
+  if(metaError||!created?.id){
+   const {error:cleanupError}=await db.storage.from('trade-documents').remove([path]);
+   const cleanupNote=cleanupError?' فایل موقت نیز به‌صورت خودکار پاک نشد؛ مسیر آن: '+path:' فایل موقت پاک‌سازی شد.';
+   throw new Error('فایل بارگذاری شد اما ثبت مشخصات سند انجام نشد؛ هیچ رکورد ناقصی ایجاد نشد.'+cleanupNote+' علت: '+(metaError?.message||'شناسه سند دریافت نشد.'));
   }
-  const {data:updated,error:updateError}=await db.from('trade_documents').update({upload_state:'uploaded',file_path:path,file_name:file.name,mime_type:contentType,size_bytes:file.size,updated_at:new Date().toISOString()}).eq('id',id).select('id').single();
-  if(updateError||!updated?.id){
-   await db.storage.from('trade-documents').remove([path]);
-   await db.from('trade_documents').update({upload_state:'failed',file_path:null,updated_at:new Date().toISOString()}).eq('id',id);
-   const reason=updateError?.message||'ثبت نهایی مسیر فایل در بانک اطلاعات تأیید نشد.';
-   await recordDocumentEvent(id,'upload_failed',{message:reason});
-   await refresh();
-   form.reset();const failedLabel=form.querySelector('[data-document-file-name]');if(failedLabel)failedLabel.textContent='هنوز فایلی انتخاب نشده است.';
-   toast('فایل موقت پاک‌سازی شد؛ مشخصات سند باقی ماند تا بتوانید بارگذاری را دوباره انجام دهید. علت: '+reason);
-   return;
-  }
+  await recordDocumentEvent(id,'created',{message:'مشخصات سند پس از بارگذاری موفق فایل ثبت شد.'});
   await recordDocumentEvent(id,'upload_succeeded',{message:'فایل با موفقیت بارگذاری و به مشخصات سند متصل شد.',metadata:{file_name:file.name,size_bytes:file.size}});
   await refresh();
   toast('سند و فایل آن با موفقیت ثبت شدند.');
